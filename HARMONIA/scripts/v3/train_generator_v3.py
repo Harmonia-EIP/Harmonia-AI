@@ -189,9 +189,9 @@ def text_conditions(rows, prior_path: Path, student_dir: Path, descriptions: Pat
 
 
 def train_diffusion(name: str, x: np.ndarray, conditions, steps: int, batch: int, device, seed: int,
-                    weights: np.ndarray | None = None):
+                    weights: np.ndarray | None = None, width: int = 512, depth: int = 4):
     torch.manual_seed(seed)
-    diffusion = Diffusion.create(x.shape[1], cond_dim=conditions.dim)
+    diffusion = Diffusion.create(x.shape[1], cond_dim=conditions.dim, width=width, depth=depth)
     model = diffusion.model.to(device)
     opt = torch.optim.AdamW(model.parameters(), lr=3e-4, weight_decay=1e-4)
     sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, steps)
