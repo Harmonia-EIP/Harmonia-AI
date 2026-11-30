@@ -15,6 +15,7 @@ new batch of data or a bigger machine can be judged before it is paid for. LIMIT
   recording: a held-out text is about a sound never seen. Cosine and recall@10 there and on training pairs.
 - `engine`: how close the imitation search came to each recording, next to how close other real recordings of
   the same class are to it. Where the search stays far below them, the engine is what fails, not the AI.
+- `inventory`: what the model learnt from, and FSD50K's free recordings never imitated yet.
 - `ear`: does the automatic judge (MS-CLAP, scripts/v3/benchmark_judge_v3.py) agree with a blind listening
   round, and what is the smallest difference such a round can tell apart.
 - `report`: the verdicts, from what the other parts wrote.
@@ -26,6 +27,7 @@ skipped (--force measures it again).
     python scripts/v3/learning_curves.py generator --runs base,imit50 --force
     python scripts/v3/learning_curves.py prior
     python scripts/v3/learning_curves.py engine
+    python scripts/v3/learning_curves.py inventory
     python scripts/v3/learning_curves.py ear --key data/samples/listening/key_p6.json \\
         --ratings data/samples/listening/db/ratings
     python scripts/v3/learning_curves.py report
@@ -67,7 +69,8 @@ GENERATOR_RUNS = {
     "imit0": {"imitations": 0.0}, "imit25": {"imitations": 0.25}, "imit50": {"imitations": 0.5},
     "bank25": {"bank": 0.25}, "bank50": {"bank": 0.5},
     "width256": {"width": 256}, "width1024": {"width": 1024}, "depth8": {"depth": 8},
-    "steps5k": {"steps": 5000}, "steps45k": {"steps": 45000},
+    "steps5k": {"steps": 5000}, "steps45k": {"steps": 45000}, "steps90k": {"steps": 90000},
+    "width1024_steps45k": {"width": 1024, "steps": 45000},
 }
 PRIOR_SETUP = {"data": 1.0, "width": 1024, "depth": 3, "epochs": 12, "seed": 42}
 PRIOR_RUNS = {
@@ -503,6 +506,43 @@ def run_engine() -> None:
                                                           for k, v in worst))
 
 
+# --- inventory -------------------------------------------------------------------------------------------------
+
+def run_inventory() -> None:
+    """What the model learnt from, and the real recordings still unused in FSD50K's development split (CC0 and
+    CC BY, the licences the imitations keep): more data that needs no download, only search time."""
+    import csv
+
+    from scripts.samples.instrument_accuracy import CLASS_FAMILY
+    from scripts.v3.match_recordings import LICENSES, read_imitations
+
+    imitated = {r["fname"] for r in read_imitations(RECORDINGS)}
+    kept = read_imitations(RECORDINGS, 0.45, 30.0)
+    info = json.loads((FSD50K / "FSD50K.metadata" / "dev_clips_info_FSD50K.json").read_text(encoding="utf-8"))
+    free, used = defaultdict(int), defaultdict(int)
+    with open(FSD50K / "FSD50K.ground_truth" / "dev.csv", newline="", encoding="utf-8") as f:
+        for row in csv.DictReader(f):
+            if any(k in info.get(row["fname"], {}).get("license", "") for k in LICENSES):
+                leaf = row["labels"].split(",")[0]
+                free[leaf] += 1
+                used[leaf] += row["fname"] in imitated
+    meta = json.loads((S2 / "generator" / "meta.json").read_text(encoding="utf-8"))
+    prior = json.loads(PRIOR.with_suffix(".json").read_text(encoding="utf-8"))
+    result = {"dx7_voices": meta["dx7_presets"], "analog_rows": meta["analog_presets"],
+              "imitated_recordings": len(imitated), "imitations_kept": len(kept), "prior_pairs": prior["pairs"],
+              "fsd_free_clips": sum(free.values()), "fsd_free_unused": sum(free.values()) - sum(used.values()),
+              "instrument_classes": {c: {"free": free[c], "imitated": used[c]} for c in sorted(CLASS_FAMILY)}}
+    OUT.mkdir(parents=True, exist_ok=True)
+    (OUT / "inventory.json").write_text(json.dumps(result, indent=1), encoding="utf-8")
+    print(f"generator: {result['dx7_voices']} DX7 voices, {result['analog_rows']} analog rows; "
+          f"{result['imitations_kept']} of {result['imitated_recordings']} imitated recordings kept")
+    print(f"prior: {sum(prior['pairs'].values())} pairs {json.dumps(prior['pairs'])}")
+    print(f"FSD50K development split, CC0 / CC BY: {result['fsd_free_clips']} recordings, "
+          f"{result['fsd_free_unused']} never imitated")
+    for c, v in result["instrument_classes"].items():
+        print(f"  {c:42s} {v['free']:5d} free, {v['imitated']:4d} imitated")
+
+
 # --- ear -------------------------------------------------------------------------------------------------------
 
 def run_ear(key_path: Path, ratings_dir: Path, bench: Path) -> None:
@@ -582,12 +622,15 @@ def run_report() -> None:
                    "imitations 50 -> 100 %": ("base", "imit50"), "bank 25 -> 50 %": ("bank50", "bank25"),
                    "bank 50 -> 100 %": ("base", "bank50"), "width 256 -> 512": ("base", "width256"),
                    "width 512 -> 1024": ("width1024", "base"), "depth 4 -> 8": ("depth8", "base"),
-                   "steps 5k -> 15k": ("base", "steps5k"), "steps 15k -> 45k": ("steps45k", "base")}
+                   "steps 5k -> 15k": ("base", "steps5k"), "steps 15k -> 45k": ("steps45k", "base"),
+                   "steps 45k -> 90k": ("steps90k", "steps45k"),
+                   "width 1024 at 45k steps": ("width1024_steps45k", "steps45k")}
         report["generator"] = {
             "sound match (best of 8)": gains(generator, lambda r: r["match_best"], changes),
             "instrument from the sound": gains(generator, lambda r: r["instrument_oracle"], changes),
-            "instrument from the title": gains(generator, lambda r: r["instrument_text"], changes),
-            "held-out loss (lower is better)": gains(generator, lambda r: -r["loss_held_out"], changes)}
+            "instrument from the title": gains(generator, lambda r: r["instrument_text"], changes)}
+        # no verdict on the denoising loss: a smaller or shorter-trained generator hedges between the presets that
+        # could fit a recording, which lowers the loss on held-out recordings while its draws sound farther off
         base = generator.get("base")
         if base:
             report["generator"]["base"] = {k: base[k] for k in ("match_best", "ceiling", "loss_held_out", "loss_train",
@@ -598,15 +641,16 @@ def run_report() -> None:
                    "pairs 50 -> 100 %": ("base", "data50"), "width 512 -> 1024": ("base", "width512"),
                    "width 1024 -> 2048": ("width2048", "base"), "depth 3 -> 6": ("depth6", "base"),
                    "epochs 12 -> 36": ("epochs36", "base")}
+        # the prior learns by heart after a few epochs: its cosine is read at its best point (early stopping);
+        # no verdict on the instrument measure, too noisy here (s2's generator learnt names5's aims, not these)
         report["prior"] = {
-            "held-out cosine": gains(prior, lambda r: r["final"]["cos_held_out"], changes),
-            "held-out recall@10": gains(prior, lambda r: r["final"]["recall10_held_out"], changes),
-            "instrument from the title": gains(prior, lambda r: r["instrument_text"], changes)}
+            "held-out cosine, best point": gains(prior, lambda r: r["best"]["cos_held_out"], changes),
+            "held-out recall@10": gains(prior, lambda r: r["final"]["recall10_held_out"], changes)}
         base = prior.get("base")
         if base:
             report["prior"]["base"] = {"final": base["final"], "best": base["best"],
                                        "instrument_text": base["instrument_text"], "train_seconds": base["train_seconds"]}
-    for part in ("engine", "ear"):
+    for part in ("engine", "inventory", "ear"):
         path = OUT / f"{part}.json"
         if path.exists():
             data = json.loads(path.read_text(encoding="utf-8"))
@@ -625,7 +669,7 @@ def run_report() -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("part", choices=("generator", "prior", "engine", "ear", "report"))
+    parser.add_argument("part", choices=("generator", "prior", "engine", "inventory", "ear", "report"))
     parser.add_argument("--runs", default=None, help="comma-separated run names (default: all of the part)")
     parser.add_argument("--force", action="store_true", help="measure runs already measured again")
     parser.add_argument("--key", type=Path, help="ear: a listening round's key (which system made each sound)")
@@ -641,6 +685,8 @@ def main() -> int:
         (run_generator if args.part == "generator" else run_prior)(names, args.force)
     elif args.part == "engine":
         run_engine()
+    elif args.part == "inventory":
+        run_inventory()
     elif args.part == "ear":
         if not args.key or not args.ratings:
             raise SystemExit("ear needs --key and --ratings")
