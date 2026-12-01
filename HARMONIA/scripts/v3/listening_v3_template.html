@@ -61,6 +61,10 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--focus); out
 .empty { color: var(--muted); padding: 12px 0; }
 .previous { font-size: 0.82rem; color: var(--muted); border-left: 3px solid var(--line); padding-left: 8px; }
 .round { background: var(--accent-soft); border-radius: 8px; padding: 10px 12px; margin-top: 16px; font-size: 0.9rem; max-width: 72ch; }
+.copy { border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 999px; padding: 4px 12px; font: inherit; font-size: 0.85rem; cursor: pointer; }
+.warn { background: var(--accent-soft); border: 1px solid var(--accent); border-radius: 8px; padding: 10px 12px; margin-top: 12px; font-size: 0.9rem; max-width: 72ch; display: grid; gap: 8px; }
+.warn b { color: var(--accent); }
+.dump { width: 100%; min-height: 9em; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--ink); padding: 8px; font: 0.8rem/1.4 "IBM Plex Mono", ui-monospace, monospace; }
 </style>
 
 <div class="wrap">
@@ -82,8 +86,13 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--focus); out
       <button data-f="todo" aria-pressed="false">À noter</button>
     </div>
     <span class="status" id="status">Connexion à l'enregistrement des notes…</span>
+    <button type="button" class="copy" id="copy">Copier mes notes</button>
     <span class="progress mono" id="progress"></span>
   </div>
+  <div class="warn" id="warn" hidden>
+    <p><b>Tes notes ne sont pas enregistrées sur cet affichage.</b> Ouvre la page sur claude.ai dans un navigateur, où « Notes enregistrées automatiquement » s'affiche en haut. Sinon, avant de fermer, clique sur « Copier mes notes » et colle-les dans la conversation.</p>
+  </div>
+  <textarea class="dump" id="dump" readonly hidden aria-label="Tes notes, à copier"></textarea>
   <div id="list"></div>
 </div>
 
@@ -105,13 +114,28 @@ function player(label, src, target) {
   return box;
 }
 
+const LOCAL = "harmonia-ratings";  // this viewer's copy, in case the shared store is unavailable
+function keepLocal() { try { localStorage.setItem(LOCAL, JSON.stringify(ratings)); } catch (e) { /* no storage here */ } }
+function readLocal() { try { return JSON.parse(localStorage.getItem(LOCAL) || "{}") || {}; } catch (e) { return {}; } }
+Object.assign(ratings, readLocal());
+
+function notesText() {
+  const out = {};
+  ITEMS.forEach(i => { const r = ratings[i.id]; if (r && (r.score || r.note)) out[i.id] = { score: r.score || null, note: r.note || "" }; });
+  return JSON.stringify(out, null, 1);
+}
+
 async function save(item, patch) {
   const next = Object.assign({}, ratings[item.id] || {}, patch, { source: item.source, name: item.name, updatedAt: new Date().toISOString() });
   ratings[item.id] = next;
+  keepLocal();
   render();
   if (!db) return;
   try { await db.collection("ratings").doc(item.id).set(next); }
-  catch (e) { document.getElementById("status").textContent = "Note non enregistrée (" + (e && e.code || "erreur") + ")."; }
+  catch (e) {
+    document.getElementById("status").textContent = "Note non enregistrée (" + (e && e.code || "erreur") + ").";
+    document.getElementById("warn").hidden = false;
+  }
 }
 
 function card(item) {
@@ -191,16 +215,32 @@ document.querySelectorAll(".filters button").forEach(b => b.addEventListener("cl
   render();
 }));
 
+const copyButton = document.getElementById("copy");
+copyButton.addEventListener("click", () => {
+  const text = notesText(), dump = document.getElementById("dump");
+  const showText = () => { dump.value = text; dump.hidden = false; dump.focus(); dump.select(); };
+  const copied = () => { copyButton.textContent = "Notes copiées"; setTimeout(() => { copyButton.textContent = "Copier mes notes"; }, 2500); };
+  try { navigator.clipboard.writeText(text).then(copied, showText); } catch (e) { showText(); }
+});
+
 if (ROUND_NOTE) { const r = document.getElementById("round"); r.textContent = ROUND_NOTE; r.hidden = false; }
 render();
 (async () => {
   try { db = window.claude && await window.claude.use("db"); } catch (e) { db = null; }
   const status = document.getElementById("status");
-  if (!db) { status.textContent = "Notes non enregistrées sur cet affichage."; return; }
+  if (!db) { status.textContent = "Notes non enregistrées sur cet affichage."; document.getElementById("warn").hidden = false; return; }
   status.textContent = "Notes enregistrées automatiquement.";
+  let first = true;
   db.collection("ratings").onSnapshot(snap => {
-    snap.docs.forEach(d => { if (d.exists) ratings[d.id] = d.data(); });
+    const stored = new Set();
+    snap.docs.forEach(d => { if (d.exists) { ratings[d.id] = d.data(); stored.add(d.id); } });
+    if (first) {  // notes given earlier on a view without the shared store: send them now
+      first = false;
+      const local = readLocal();
+      ITEMS.filter(i => local[i.id] && !stored.has(i.id)).forEach(i => { ratings[i.id] = local[i.id]; save(i, {}); });
+    }
+    keepLocal();
     render();
-  }, () => { status.textContent = "Lecture des notes indisponible."; });
+  }, () => { status.textContent = "Lecture des notes indisponible."; document.getElementById("warn").hidden = false; });
 })();
 </script>

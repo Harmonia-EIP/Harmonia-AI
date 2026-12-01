@@ -50,6 +50,10 @@ generators write presets that use it. Still a preset, never audio. Not released:
   Instrument accuracy unchanged (51 % vs 52 %); CLAP similarity 0.461 -> 0.483; DX7 wins the engine choice on
   43 prompts instead of 59; 2.2 s per prompt. A prior stopped at 7 epochs (s3e) chooses instruments worse
   (48 %) and the judge rates it lower on Malo's prompts (-0.050), so the prior keeps 12 epochs.
+- **Listening pages keep their notes** (`scripts/v3/listening_v3_template.html`): every note is also kept in the
+  browser and sent to the shared store once it is reachable; when it is not, a banner says so and "Copier mes
+  notes" gives them as JSON to paste in the conversation (p6b's notes were lost on a view without the store).
+  Round p7: s2r vs s3 on the 29 prompts of p6 where they differ.
 
 ### Known limits
 - CLAP picks the analog draw and judges the engines; it hears the category, not realism.
