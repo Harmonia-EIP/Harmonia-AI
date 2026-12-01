@@ -45,6 +45,11 @@ generators write presets that use it. Still a preset, never audio. Not released:
   least as closely as a typical real recording of the class 77 % of the time, sound effects 58 % (toilet flush,
   birds, liquids, applause out of reach). The judge prefers the same sound as Malo in 74 % of the pairs he rated
   differently; a 37-prompt round detects 0.72 points, 0.3 needs 213 prompts.
+- **s3** (`data/samples/models/s3`): s2 with the analog generator trained 90k steps instead of 15k. Judge vs
+  s2r (383 prompts): all text +0.010 (CI above 0), FSD classes text and real +0.019; vs v4: all text +0.022.
+  Instrument accuracy unchanged (51 % vs 52 %); CLAP similarity 0.461 -> 0.483; DX7 wins the engine choice on
+  43 prompts instead of 59; 2.2 s per prompt. A prior stopped at 7 epochs (s3e) chooses instruments worse
+  (48 %) and the judge rates it lower on Malo's prompts (-0.050), so the prior keeps 12 epochs.
 
 ### Known limits
 - CLAP picks the analog draw and judges the engines; it hears the category, not realism.

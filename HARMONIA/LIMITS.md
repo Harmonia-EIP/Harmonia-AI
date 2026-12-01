@@ -104,7 +104,7 @@ Ce qu'on en tire :
 Le rappel@10 compte la part des textes tenus à l'écart dont le vrai son est parmi les 10 plus proches de la visée, sur 2 000 sons.
 
 - **Le prior manque de données, pas de puissance.** Chaque doublement des paires fait gagner 3,5 à 4,8 points de rappel et 0,014 à 0,026 de cosinus, sans ralentir. Plus large, plus profond ou plus long : rien au-delà de l'écart entre graines.
-- **Il apprend par cœur au bout de 3 à 7 passages**, puis il se dégrade un peu. S'arrêter à son meilleur moment (en gardant le meilleur état sur les paires tenues à l'écart) gagne 0,01 à 0,02 de cosinus, gratuitement.
+- **Sa visée moyenne se dégrade après 3 à 7 passages, mais son rappel monte jusqu'à 12.** Arrêté plus tôt, le prior vise plus près en moyenne (+0,01 à 0,02 de cosinus), mais il distingue moins bien les sons (jusqu'à 2 points de rappel en moins) : il vise une moyenne, comme un générateur peu entraîné. Essayé dans s3e (7 passages au lieu de 12), ce n'est pas un gain : voir « La recette s3 ». On garde 12 passages.
 - **FSD50K est épuisé côté textes** : tous ses titres, classes et descriptions libres sont déjà appris. D'autres paires humaines demanderaient une autre source. On peut penser aux titres et descriptions de Freesound hors FSD50K (CC0 / CC BY) ou aux noms et qualités des notes de NSynth (#39). Il faut un téléchargement, donc l'accord de Malo.
 - La part de bons instruments d'après le titre bouge trop d'une graine à l'autre ici (±2 points). Le générateur de s2 a appris les visées du prior names5, pas celles de ces priors réentraînés. Cette mesure ne sert donc pas à juger le prior seul.
 
@@ -142,7 +142,7 @@ Manche p6 : 111 sons notés par Malo, 37 descriptions, 3 versions (v4, s1, s2). 
 - Le générateur s'entraîne en 1,4 min avec la recette s2 et en 8 min à sa meilleure durée. Plus gros ou plus profond, il ne fait pas mieux, et l'entraîner plus de 90 000 étapes lui nuit.
 - Le prior s'entraîne en 10 s. Plus grand ou plus long, il ne fait pas mieux.
 - Une machine plus puissante ne ferait qu'aller plus vite. Le M4 Pro suffit.
-- Deux gains sont gratuits : entraîner le générateur 90 000 étapes au lieu de 15 000 (+0,056 de son tiré, instrument inchangé), et arrêter le prior à son meilleur moment (+0,01 à 0,02 de cosinus).
+- Un gain est gratuit : entraîner le générateur 90 000 étapes au lieu de 15 000 (+0,056 de son tiré, instrument inchangé). C'est la recette s3. Arrêter le prior plus tôt n'en est pas un (essayé dans s3e).
 - À revoir quand les données auront été multipliées par 4 ou plus : un modèle plus gros peut alors redevenir utile.
 
 ### Les données sont la vraie limite, de deux sortes
@@ -161,7 +161,7 @@ Le juge écarte bien ce qui est clairement moins bon (74 % d'accord avec l'oreil
 
 ### Dans quel ordre, du moins cher au plus cher
 
-1. **Recette s3** : générateur à 90 000 étapes et prior arrêté à son meilleur moment. Environ 10 min de calcul, aucune nouvelle donnée. Ensuite, le juge puis une manche d'écoute.
+1. **Recette s3** : générateur à 90 000 étapes. Environ 10 min de calcul, aucune nouvelle donnée. Faite le 1er décembre (voir plus bas) ; il reste une manche d'écoute.
 2. **Plus d'imitations d'instruments** prises dans FSD50K : 1 000 imitations, c'est environ 2 h de calcul, et une nuit en donne 4 000 à 5 000. Ensuite, relancer `learning_curves.py generator` pour voir si la courbe monte encore.
 3. **Nouvelles paires texte-son** (Freesound, NSynth). Il faut un téléchargement, donc l'accord de Malo.
 4. **Bruitages enregistrés** dans le moteur.
@@ -174,6 +174,24 @@ Après un nouveau lot de données ou une nouvelle recette, relancer `generator`,
 - si « ½ → totalité des imitations » devient « sans effet » pour l'instrument, imiter davantage ne sert plus ;
 - si « largeur 512 → 1024 » devient « aide » pour le son tiré, la taille limite, et la puissance aussi ;
 - si le passage au nombre d'étapes suivant devient « nuit », la recette est entraînée trop longtemps pour la quantité de données.
+
+## La recette s3 (1er décembre 2026)
+
+s3, c'est s2 avec le générateur analogique entraîné 90 000 étapes au lieu de 15 000, sur toutes les imitations (1 503). Le prior names5 ne change pas. s3e est la même recette avec un prior arrêté à 7 passages au lieu de 12. Le choix de l'instrument enregistré (marge 0,10) est actif pour les trois. Script : `data/samples/run_s3.sh`.
+
+| Modèle | Bonne famille d'instrument (229 titres) | Tirages avec un instrument enregistré | Similarité CLAP au banc | DX7 choisi (sur 383) | Durée par description |
+|---|---|---|---|---|---|
+| s2r | 52 % | 70 % | 0,461 | 59 | 2,2 s |
+| **s3** | 51 % | 69 % | **0,483** | 43 | 2,2 s |
+| s3e | 48 % | 62 % | 0,482 | 43 | 2,1 s |
+
+Le juge (MS-CLAP), sur les 383 descriptions :
+
+- **s3 bat s2r** : +0,010 sur tous les textes (intervalle de confiance +0,001 à +0,019), +0,019 sur les classes FSD, en texte comme en enregistrements réels. Sur les 18 descriptions de Malo : +0,027, sans être significatif (−0,002 à +0,057).
+- **s3 bat la v4** : +0,022 sur tous les textes (+0,011 à +0,033).
+- **s3e ne fait pas mieux que s3** sur l'ensemble (−0,001), et fait moins bien sur les descriptions de Malo (−0,050, de −0,099 à −0,007). Il choisit aussi moins bien l'instrument. Il est écarté.
+
+s3 choisit l'instrument aussi bien que s2r, et les sons qu'il tire ressemblent davantage à ce qu'on demande. Le gain au juge est 3 fois celui de s2r sur s2, mais il reste petit : rien ne dit encore qu'il s'entend.
 
 ## Le modèle est-il prêt ?
 
@@ -192,4 +210,4 @@ Après un nouveau lot de données ou une nouvelle recette, relancer `generator`,
 - Le serveur n'a pas encore le pack d'écoute dans son image Docker.
 - La page de téléchargement n'est pas faite (Web #20).
 
-La recette s3 donnerait un son tiré mesurablement plus proche (+0,056), mais rien ne dit encore qu'on l'entend. Ce gain ne justifie pas d'attendre pour une préversion ; il faudra une manche avant d'en faire la version suivante.
+s3 est meilleur que s2r au juge, sans recul nulle part. C'est le meilleur candidat pour la préversion, mais il n'a pas encore été écouté à l'aveugle. Une manche s2r contre s3 sur les descriptions de Malo dirait si l'écart s'entend.
