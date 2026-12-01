@@ -17,7 +17,7 @@ Toutes les mesures se font sur des données que le modèle n'a jamais apprises.
 
 | Commande | Ce qu'elle mesure | Durée sur le M4 Pro |
 |---|---|---|
-| `learning_curves.py generator` | Le générateur analogique réentraîné 13 fois : ¼, ½ ou la totalité des imitations ou des presets, plus petit ou plus grand, plus court ou plus long, 3 graines | ~45 min |
+| `learning_curves.py generator` | Le générateur analogique réentraîné 16 fois : ¼, ½ ou la totalité des imitations ou des presets, plus petit ou plus grand, de 5 000 à 180 000 étapes, 3 graines | ~1 h 30 |
 | `learning_curves.py prior` | Le prior réentraîné 10 fois : ⅛ à la totalité des paires texte-son, plus petit ou plus grand, plus long, 3 graines | ~20 min |
 | `learning_curves.py engine` | Chaque imitation trouvée par la recherche, comparée à d'autres vrais enregistrements de la même classe | 1 min |
 | `learning_curves.py inventory` | Ce que le modèle a appris, et les enregistrements libres de FSD50K jamais imités | 10 s |
@@ -49,7 +49,7 @@ Le rapport compare chaque changement à l'écart entre 3 graines, c'est-à-dire 
 | Le plafond reste loin des vrais enregistrements | Le moteur ne sait pas faire ce son | Travail sur le moteur (nouvelle source, échantillons) |
 | Le juge et l'oreille ne sont pas d'accord | Les mesures automatiques trompent sur ce point | Décider à l'oreille, et noter plus de sons |
 
-## Résultats du 30 novembre 2026 (recette s2)
+## Résultats du 30 novembre et du 1er décembre 2026 (recette s2)
 
 Machine : MacBook M4 Pro, 14 cœurs, 24 Go. Le « ± » est l'écart entre 3 entraînements de la même recette (3 graines).
 
@@ -69,16 +69,22 @@ Machine : MacBook M4 Pro, 14 cœurs, 24 Go. Le « ± » est l'écart entre 3 ent
 | 2× plus profond | 0,535 | 72 % | 51 % | 2,1 min |
 | 3× moins long (5 000 étapes) | 0,441 | 46 % | 34 % | 0,4 min |
 | 3× plus long (45 000 étapes) | 0,559 | 74 % | 53 % | 3,9 min |
+| 6× plus long (90 000 étapes) | **0,590** | 75 % | 52 % | 7,9 min |
+| 12× plus long (180 000 étapes) | 0,591 | **63 %** | **43 %** | ~16 min * |
+| 4× plus gros et 3× plus long (largeur 1024, 45 000 étapes) | 0,596 | 73 % | 53 % | 10,1 min |
 | Plafond : les imitations de la recherche | 0,666 | | | plusieurs min par son |
+
+\* 16 min de calcul au rythme des 130 000 premières étapes. Le run a mis 46 min parce qu'il a été ralenti vers la fin.
 
 Ce qu'on en tire :
 
 - **Les imitations d'instruments restent la donnée utile.** À chaque doublement, le bon instrument progresse encore de 4 à 5 points, que la visée vienne du son ou du titre. La courbe n'a pas fini de monter.
-- **La ressemblance globale du son ne profite plus de nouvelles données** au-delà de la moitié des imitations. Elle profite d'un entraînement plus long (+0,025 à 45 000 étapes).
+- **La ressemblance globale du son ne profite plus de nouvelles données** au-delà de la moitié des imitations. Elle profite d'un entraînement plus long, jusqu'à 90 000 étapes : +0,025 à 45 000, +0,056 à 90 000 (0,590). Au-delà, plus rien (+0,001 à 180 000).
+- **Trop entraîner fait oublier les instruments.** À 180 000 étapes, le bon instrument perd 12 points d'après le son et 9 d'après le titre, bien au-delà de l'écart entre graines (±1). Le modèle a appris par cœur ses 1 278 imitations et généralise moins bien. La bonne durée est autour de 90 000 étapes, soit 8 min sur ce Mac.
 - **Les presets de banque ne servent plus** au générateur analogique : avec un quart d'entre eux, on obtient le même résultat.
-- **La taille compte peu.** Un modèle 4 fois plus gros gagne 2 à 3 points d'instrument et rien en son. Un modèle 2 fois plus profond ne gagne rien. Un modèle 4 fois plus petit perd beaucoup : la taille actuelle est juste ce qu'il faut.
-- **La perte d'entraînement trompe ici.** Sur les enregistrements appris, elle est 4 fois plus basse que sur les autres : le modèle apprend par cœur. Mais les modèles plus petits ou moins entraînés ont une meilleure perte et des sons pires, parce qu'ils visent une moyenne entre les presets possibles. Les verdicts reposent donc sur le son tiré et l'instrument, jamais sur la perte.
-- **Le générateur atteint 80 à 84 % du plafond.** La recherche trouve des imitations à 0,666 en plusieurs minutes par son ; le générateur atteint 0,534 à 0,559 en une fraction de seconde.
+- **La taille compte peu.** Un modèle 4 fois plus gros gagne 2 à 3 points d'instrument et rien en son. Entraîné 45 000 étapes, il arrive à 0,596, comme le modèle actuel à 90 000 étapes, en 10 min au lieu de 8 : il apprend plus vite par étape, mais ne va pas plus loin. Un modèle 2 fois plus profond ne gagne rien. Un modèle 4 fois plus petit perd beaucoup : la taille actuelle est juste ce qu'il faut.
+- **La perte d'entraînement trompe ici.** Sur les enregistrements appris, elle est 4 fois plus basse que sur les autres : le modèle apprend par cœur. Mais les modèles plus petits ou moins entraînés ont une meilleure perte et des sons pires, parce qu'ils visent une moyenne entre les presets possibles. Entre 15 000 et 90 000 étapes, la perte tenue à l'écart double (0,42 → 0,90) alors que le son tiré s'améliore. Les verdicts reposent donc sur le son tiré et l'instrument, jamais sur la perte.
+- **Le générateur atteint 80 % du plafond avec la recette s2, 89 % à 90 000 étapes.** La recherche trouve des imitations à 0,666 en plusieurs minutes par son ; le générateur atteint 0,534 à 0,596 en une fraction de seconde.
 
 ### Prior (texte → son visé)
 
@@ -128,3 +134,62 @@ Manche p6 : 111 sons notés par Malo, 37 descriptions, 3 versions (v4, s1, s2). 
 - Générateur : 27 414 voix DX7 ; 8 488 lignes analogiques (2 117 presets, 1 504 imitations gardées sur 1 998, vues comme imitation, comme enregistrement et par leurs textes).
 - Prior : 106 037 paires texte-son (titres 23 307, classes 34 976, descriptions 12 575, noms de presets 29 519, noms d'instruments 5 660).
 - **Données réelles encore inutilisées, sans rien télécharger** : 32 978 enregistrements libres (CC0 / CC BY) de FSD50K n'ont jamais été imités. Côté instruments, il reste par exemple 1 569 cordes frottées, 2 289 bois, 604 pianos et 519 trompettes. La recherche prend environ 7,6 s par enregistrement sur ce Mac : 1 000 imitations de plus, c'est environ 2 h de calcul.
+
+## Verdict : puissance, données, moteur ou écoute ?
+
+### La puissance de calcul n'est pas la limite
+
+- Le générateur s'entraîne en 1,4 min avec la recette s2 et en 8 min à sa meilleure durée. Plus gros ou plus profond, il ne fait pas mieux, et l'entraîner plus de 90 000 étapes lui nuit.
+- Le prior s'entraîne en 10 s. Plus grand ou plus long, il ne fait pas mieux.
+- Une machine plus puissante ne ferait qu'aller plus vite. Le M4 Pro suffit.
+- Deux gains sont gratuits : entraîner le générateur 90 000 étapes au lieu de 15 000 (+0,056 de son tiré, instrument inchangé), et arrêter le prior à son meilleur moment (+0,01 à 0,02 de cosinus).
+- À revoir quand les données auront été multipliées par 4 ou plus : un modèle plus gros peut alors redevenir utile.
+
+### Les données sont la vraie limite, de deux sortes
+
+- **Imitations d'instruments, pour le générateur.** Chaque doublement fait encore gagner 4 à 5 points de bon instrument, et la courbe monte toujours. La source est déjà sur le disque : 32 978 enregistrements libres de FSD50K jamais imités, à 7,6 s l'imitation. C'est la donnée la moins chère.
+- **Paires texte-son, pour le prior.** Chaque doublement fait gagner 3,5 à 4,8 points de rappel. FSD50K est épuisé côté textes : il faut une autre source (Freesound, NSynth), donc un téléchargement.
+- Les presets de banque ne servent plus au générateur analogique.
+
+### Le moteur limite les bruitages, pas les instruments
+
+Pour une chasse d'eau, des oiseaux, un liquide ou des applaudissements, aucune donnée ni aucune puissance n'y fera rien. Il faudrait des bruitages enregistrés dans le moteur, comme pour les instruments. C'est un chantier de moteur, pas d'entraînement.
+
+### L'écoute limite la décision
+
+Le juge écarte bien ce qui est clairement moins bon (74 % d'accord avec l'oreille), mais il ne distingue pas un son réaliste d'un son seulement de la bonne catégorie. Une manche de 37 descriptions ne voit que les écarts de 0,72 point ou plus. Les prochains gains seront sans doute plus petits : pour les voir, il faudra des manches plus longues (77 descriptions pour 0,5 point), ou accepter de ne décider que sur les gros écarts.
+
+### Dans quel ordre, du moins cher au plus cher
+
+1. **Recette s3** : générateur à 90 000 étapes et prior arrêté à son meilleur moment. Environ 10 min de calcul, aucune nouvelle donnée. Ensuite, le juge puis une manche d'écoute.
+2. **Plus d'imitations d'instruments** prises dans FSD50K : 1 000 imitations, c'est environ 2 h de calcul, et une nuit en donne 4 000 à 5 000. Ensuite, relancer `learning_curves.py generator` pour voir si la courbe monte encore.
+3. **Nouvelles paires texte-son** (Freesound, NSynth). Il faut un téléchargement, donc l'accord de Malo.
+4. **Bruitages enregistrés** dans le moteur.
+5. **Une machine plus puissante** : pas tant que les courbes ci-dessus restent les mêmes.
+
+### Revérifier après chaque changement
+
+Après un nouveau lot de données ou une nouvelle recette, relancer `generator`, `prior` puis `report` (`--force` pour mesurer de nouveau les runs déjà faits), et relire les verdicts :
+
+- si « ½ → totalité des imitations » devient « sans effet » pour l'instrument, imiter davantage ne sert plus ;
+- si « largeur 512 → 1024 » devient « aide » pour le son tiré, la taille limite, et la puissance aussi ;
+- si le passage au nombre d'étapes suivant devient « nuit », la recette est entraînée trop longtemps pour la quantité de données.
+
+## Le modèle est-il prêt ?
+
+**Côté IA, oui pour une préversion.**
+
+- À l'oreille, sur les 30 descriptions de Malo et des classes FSD de la manche p6, s2 a battu la v4 de +0,87 point (intervalle de confiance +0,37 à +1,40). Les instruments FSD passent de 1,92 à 3,50.
+- Le juge ne voit aucun recul par rapport à la v4.
+- Une description prend environ 2,3 s.
+- La préférence pour les instruments enregistrés (s2r) n'est validée que par le juge. Les notes de la mini-manche p6b n'ont pas été enregistrées : elle est à refaire.
+- Ce qui reste faux : certains mots visent mal (violon → harmonica, harpe → claviers, flûte → cuivres), et certaines basses sonnent une octave trop haut (#48).
+
+**Côté produit, pas encore.**
+
+- Le plugin ignore les réglages qu'il ne connaît pas, et il faut pouvoir régler tous les paramètres (App #59).
+- Les échantillons (`samples-1.0.0`) ne sont pas publiés.
+- Le serveur n'a pas encore le pack d'écoute dans son image Docker.
+- La page de téléchargement n'est pas faite (Web #20).
+
+La recette s3 donnerait un son tiré mesurablement plus proche (+0,056), mais rien ne dit encore qu'on l'entend. Ce gain ne justifie pas d'attendre pour une préversion ; il faudra une manche avant d'en faire la version suivante.

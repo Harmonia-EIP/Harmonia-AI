@@ -70,6 +70,7 @@ GENERATOR_RUNS = {
     "bank25": {"bank": 0.25}, "bank50": {"bank": 0.5},
     "width256": {"width": 256}, "width1024": {"width": 1024}, "depth8": {"depth": 8},
     "steps5k": {"steps": 5000}, "steps45k": {"steps": 45000}, "steps90k": {"steps": 90000},
+    "steps180k": {"steps": 180000},
     "width1024_steps45k": {"width": 1024, "steps": 45000},
 }
 PRIOR_SETUP = {"data": 1.0, "width": 1024, "depth": 3, "epochs": 12, "seed": 42}
@@ -623,7 +624,7 @@ def run_report() -> None:
                    "bank 50 -> 100 %": ("base", "bank50"), "width 256 -> 512": ("base", "width256"),
                    "width 512 -> 1024": ("width1024", "base"), "depth 4 -> 8": ("depth8", "base"),
                    "steps 5k -> 15k": ("base", "steps5k"), "steps 15k -> 45k": ("steps45k", "base"),
-                   "steps 45k -> 90k": ("steps90k", "steps45k"),
+                   "steps 45k -> 90k": ("steps90k", "steps45k"), "steps 90k -> 180k": ("steps180k", "steps90k"),
                    "width 1024 at 45k steps": ("width1024_steps45k", "steps45k")}
         report["generator"] = {
             "sound match (best of 8)": gains(generator, lambda r: r["match_best"], changes),

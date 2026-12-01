@@ -38,8 +38,9 @@ generators write presets that use it. Still a preset, never audio. Not released:
   they never learnt; the imitation search next to real recordings of the same class; the judge next to a blind
   round. Findings (s2's recipe, M4 Pro): the generator trains in 1.4 min and the prior in 10 s, so compute is
   not the limit. More imitations of instruments still help the instrument choice (+4 to 5 points per doubling);
-  more bank presets do not; a 4x larger generator gains 2 to 3 points, a 3x longer training +0.025 CLAP on the
-  drawn sound. The prior lacks text-sound pairs (+3.5 to 4.8 recall@10 points per doubling) and learns by heart
+  more bank presets do not; a 4x larger generator gains 2 to 3 points. Training 6x longer (90k steps, 8 min)
+  gains +0.056 CLAP on the drawn sound with the instrument choice unchanged; 12x longer gains nothing more and
+  forgets instruments (-12 points), so 90k steps is the next recipe. The prior lacks text-sound pairs (+3.5 to 4.8 recall@10 points per doubling) and learns by heart
   after 3 to 7 epochs; a larger one gains nothing. The engine with recorded instruments imitates instruments at
   least as closely as a typical real recording of the class 77 % of the time, sound effects 58 % (toilet flush,
   birds, liquids, applause out of reach). The judge prefers the same sound as Malo in 74 % of the pairs he rated
