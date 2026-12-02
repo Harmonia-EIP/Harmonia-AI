@@ -2,6 +2,108 @@
 
 All notable changes to the **Harmonia** project will be documented in this file.
 
+## [Unreleased] - Recorded instruments in the generated presets (branch `feature/sample-engine`, #43)
+The analog engine's sample source (charter 3.1, #42) plays real recordings (Salamander, VSCO 2, VCSL); these
+generators write presets that use it. Still a preset, never audio.
+
+### Served
+- **Harmonia V4** (`harmonia_v4`, release `ai-v4.1.0`, 613 MB): s2r, the model that won the blind rounds p6
+  (+0.87 over v4.0 by ear) and p7 (s3 did not beat it). Presets of the analog engine with recorded instruments
+  or of the DX7 mode; it needs the listen sample pack to hear its draws.
+- **Samples** (release `samples-1.0.0`): the full pack for the plugin (3 archives, 2.9 GB: Salamander Grand
+  Piano CC BY 3.0, VSCO 2 CE CC0, VCSL CC0, credits in `CREDITS.md`) and the listen pack for the server (0.14 GB).
+- **Every model on the server**: the Docker image fetches harmonia_v2, v3 and v4 and the listen pack; only one
+  v3-family model stays in memory at a time (`HARMONIA_LOADED_MODELS`, 1 by default, about 0.5 GB each besides
+  the shared listener), switching costs one loading (about 3 s).
+
+### Added
+- **Instrument by its timbre** (#46): 16 coordinates per instrument from CLAP's hearing of it played alone
+  (`samples/descriptors.json`); the analog codec writes a switch and these coordinates (66 values), the preset
+  gets the nearest instrument. v3 / v4 generators (46 values) unchanged; locks and refine handle it.
+- **Imitations with the sample source** (`match_recordings.py --samples --classes instruments`): 831 FSD50K
+  recordings of instruments (CC0 / CC BY), 745 use a recorded instrument, 724 kept (87 %). On the 24
+  recordings v4 had also imitated: CLAP 0.63 -> 0.75, perceptual distance 20.2 -> 18.5.
+- **s1**: v4 + these imitations. **s2** (#47): the prior also learns the libraries' own instrument names
+  ("Solo Violin, Arco Vib"), and the generator also learns the prior's aim for each imitated recording's texts
+  (title, class, uploader's description; `--recording-cond all`). Right instrument family for 229 held-out
+  FSD50K titles of instruments (`scripts/samples/instrument_accuracy.py`): s1 45 %, s2 52 % (with the
+  recording's own sound as the aim: 75 %).
+- **Result, independent judge, 383 prompts** (v4 / s1 / s2): no significant regression; descriptions real
+  0.228 / 0.248 / 0.257 (s2 vs v4: CI above 0); 16 instrument classes real 0.408 / 0.469 / 0.494, text
+  0.155 / 0.225 / 0.202; 2.3 s per prompt for all three.
+- **Server**: `scripts/samples/fetch_pack.py --pack listen`; a model whose manifest says `samples` is not served
+  without the listen pack. `benchmark_v3.py` and `listening_prompts.py` play recorded instruments from the full
+  pack (`--play-samples`).
+
+- **Blind round p6** (Malo, 111 sounds): on his 18 prompts and 12 FSD50K instrument classes, v4 2.40, s1 3.13,
+  s2 3.27 out of 5 (s2 - v4 +0.87, 95 % CI +0.37 .. +1.40). Recorded instruments rated high (Soft Piano 1 -> 5);
+  prompts where the DX7 mode won the engine choice rated low (Piano 1, trumpet, harp, flute, brass).
+- **Recorded instrument first** (`Settings.recorded_margin`, `HARMONIA_V3_RECORDED_MARGIN`, default 0.10): the
+  analog draw wins over a DX7 draw when it plays a recorded instrument (level >= 0.5) and CLAP finds the DX7 draw
+  closer by at most the margin. Judge (s2r vs s2, 383 prompts): 16 prompts change engine, all text +0.003
+  (CI above 0), FSD classes real +0.007; vs v4: all text +0.013 (CI above 0). Mini blind round p6b on the 8
+  prompts of p6 that change.
+- **Limits of training** (#49, `scripts/v3/learning_curves.py`, read with `LIMITS.md`): the analog generator and
+  the prior retrained on parts of their data, smaller, larger, shorter, longer, 3 seeds, measured on recordings
+  they never learnt; the imitation search next to real recordings of the same class; the judge next to a blind
+  round. Findings (s2's recipe, M4 Pro): the generator trains in 1.4 min and the prior in 10 s, so compute is
+  not the limit. More imitations of instruments still help the instrument choice (+4 to 5 points per doubling);
+  more bank presets do not; a 4x larger generator gains 2 to 3 points. Training 6x longer (90k steps, 8 min)
+  gains +0.056 CLAP on the drawn sound with the instrument choice unchanged; 12x longer gains nothing more and
+  forgets instruments (-12 points), so 90k steps is the next recipe. The prior lacks text-sound pairs (+3.5 to 4.8 recall@10 points per doubling) and learns by heart
+  after 3 to 7 epochs; a larger one gains nothing. The engine with recorded instruments imitates instruments at
+  least as closely as a typical real recording of the class 77 % of the time, sound effects 58 % (toilet flush,
+  birds, liquids, applause out of reach). The judge prefers the same sound as Malo in 74 % of the pairs he rated
+  differently; a 37-prompt round detects 0.72 points, 0.3 needs 213 prompts.
+- **s3** (`data/samples/models/s3`): s2 with the analog generator trained 90k steps instead of 15k. Judge vs
+  s2r (383 prompts): all text +0.010 (CI above 0), FSD classes text and real +0.019; vs v4: all text +0.022.
+  Instrument accuracy unchanged (51 % vs 52 %); CLAP similarity 0.461 -> 0.483; DX7 wins the engine choice on
+  43 prompts instead of 59; 2.2 s per prompt. A prior stopped at 7 epochs (s3e) chooses instruments worse
+  (48 %) and the judge rates it lower on Malo's prompts (-0.050), so the prior keeps 12 epochs.
+  The judge's gain comes from sound effects (other FSD classes +0.024 text, +0.030 real, CI above 0); on pitched
+  instruments s3 is further from real recordings (-0.041, CI below 0). Blind round p7 (Malo, 25 prompts): s3 vs
+  s2r -0.08 (CI -0.64..+0.48); Malo's prompts +0.20, FSD instrument classes -0.50, none significant. s2r stays
+  the candidate.
+- **Listening pages keep their notes** (`scripts/v3/listening_v3_template.html`): every note is also kept in the
+  browser and sent to the shared store once it is reachable; when it is not, a banner says so and "Copier mes
+  notes" gives them as JSON to paste in the conversation (p6b's notes were lost on a view without the store).
+  Round p7: s2r vs s3 on the 29 prompts of p6 where they differ.
+
+### Known limits
+- CLAP picks the analog draw and judges the engines; it hears the category, not realism.
+- Some words still aim wrong: "violin" draws harmonicas, "harp" pianos, "flute" brass.
+
+## [0.4.0] - Harmonia v4: better-chosen data, same run time (branch `research/ai-v4`)
+`harmonia_v4` keeps the charter v3, the engines and the run time of `harmonia_v3`: the plugin plays it
+unchanged and a request costs the same time. Only the weights change (#35, #37, #38). Details: [V4.md](V4.md).
+
+### Added
+- **Where v3.3 lost, measured first**: on held-out human descriptions its text target found the real sound
+  in the top 10 of 2,000 only 44 % of the time (CLAP's own text encoder: 53 %); with a perfect target, the
+  generation barely moved (judge, classes real 0.352 -> 0.370), so the generator was the main limit.
+- **Uploaders' descriptions as training text** (`src/v4/descriptions.py`, `scripts/v4/build_corpus_v4.py`):
+  13,465 CC0 / CC BY FSD50K development recordings keep the sentences of their description that are about
+  the sound (gear, software, links, licences, thanks, other languages and pack boilerplate dropped), word for
+  word, translated to French locally. Malo's benchmark prompts are never trained on.
+- **Text encoder and prior v4** (`scripts/v4/train_prior_v4.py`): held-out descriptions, top 10 44.4 ->
+  51.2 % (English), 65.0 -> 72.8 % (French), class names unchanged. The prior learns from CC0 / CC BY
+  recordings only (v3 also used CC BY-NC and Sampling+).
+- **Analog generator v4**: the 1,295 chosen FSD50K recordings all imitated, 879 kept (v3.3: 388), each
+  learnt from the preset's own sound and from the recording's (`train_generator_v3.py --recording-cond both`).
+- **Result, independent judge, 383 prompts**: all prompts text +0.013 (95 % CI +0.002 .. +0.024), FSD50K
+  classes real 0.353 -> 0.380, French descriptions real 0.204 -> 0.232, no significant regression; same
+  3.49 s per prompt on 2 threads. Blind listening round p5 (v3.3 vs v4) published for Malo.
+- **Server**: `harmonia_v4` (aliases `v4`, `model-5`, `5`, `HARMONIA_V4_MODEL_DIR`) next to `harmonia_v3`, one
+  shared CLAP listener in memory, warm-up of the newest installed model.
+- **Tools**: `scripts/v4/text_gap.py` (text side without playing anything), `benchmark_v3.py --sets
+  ...,desc,desc_fr` (everyday sentences, scored against the recording described), `scripts/v4/time_models.py`;
+  `export_model.py --text-student --descriptions` (`ATTRIBUTION_DESCRIPTIONS.json`: authors of the 6,914 CC BY
+  descriptions).
+
+### Not used
+- Clotho (captions mainly non-commercial, 15-30 s scenes), generated captions (human text only), unclear
+  SFX bundles; NSynth left for a separate trial validated by ear; the Freesound API for later.
+
 ## [0.3.3] - harmonia_v3 on the VPS (release `ai-v3.3.0`)
 `harmonia_v3` becomes one more model of the server, next to the v1 models (which stay the default): the
 plugin with the v3 engine selects it in its model menu.
