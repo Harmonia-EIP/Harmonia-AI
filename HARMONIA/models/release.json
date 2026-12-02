@@ -10,5 +10,11 @@
     "asset": "harmonia_v3-ai-v3.3.0.tar.gz",
     "sha256": "637313b4536b2e2dd9b320c63535cfd6ddb8bba6486a8045838c0543d4d39cfb",
     "bytes": 613145912
+  },
+  "harmonia_v4": {
+    "tag": "ai-v4.1.0",
+    "asset": "harmonia_v4-ai-v4.1.0.tar.gz",
+    "sha256": "2b966ba7328902f9dc3222ce25b3e3bf00b064f21fadef0b4ce624355e99fa31",
+    "bytes": 613290765
   }
 }
