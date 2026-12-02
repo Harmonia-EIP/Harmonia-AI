@@ -50,6 +50,10 @@ generators write presets that use it. Still a preset, never audio. Not released:
   Instrument accuracy unchanged (51 % vs 52 %); CLAP similarity 0.461 -> 0.483; DX7 wins the engine choice on
   43 prompts instead of 59; 2.2 s per prompt. A prior stopped at 7 epochs (s3e) chooses instruments worse
   (48 %) and the judge rates it lower on Malo's prompts (-0.050), so the prior keeps 12 epochs.
+  The judge's gain comes from sound effects (other FSD classes +0.024 text, +0.030 real, CI above 0); on pitched
+  instruments s3 is further from real recordings (-0.041, CI below 0). Blind round p7 (Malo, 25 prompts): s3 vs
+  s2r -0.08 (CI -0.64..+0.48); Malo's prompts +0.20, FSD instrument classes -0.50, none significant. s2r stays
+  the candidate.
 - **Listening pages keep their notes** (`scripts/v3/listening_v3_template.html`): every note is also kept in the
   browser and sent to the shared store once it is reachable; when it is not, a banner says so and "Copier mes
   notes" gives them as JSON to paste in the conversation (p6b's notes were lost on a view without the store).

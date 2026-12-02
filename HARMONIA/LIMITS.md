@@ -80,7 +80,7 @@ Ce qu'on en tire :
 
 - **Les imitations d'instruments restent la donnée utile.** À chaque doublement, le bon instrument progresse encore de 4 à 5 points, que la visée vienne du son ou du titre. La courbe n'a pas fini de monter.
 - **La ressemblance globale du son ne profite plus de nouvelles données** au-delà de la moitié des imitations. Elle profite d'un entraînement plus long, jusqu'à 90 000 étapes : +0,025 à 45 000, +0,056 à 90 000 (0,590). Au-delà, plus rien (+0,001 à 180 000).
-- **Trop entraîner fait oublier les instruments.** À 180 000 étapes, le bon instrument perd 12 points d'après le son et 9 d'après le titre, bien au-delà de l'écart entre graines (±1). Le modèle a appris par cœur ses 1 278 imitations et généralise moins bien. La bonne durée est autour de 90 000 étapes, soit 8 min sur ce Mac.
+- **Trop entraîner fait oublier les instruments.** À 180 000 étapes, le bon instrument perd 12 points d'après le son et 9 d'après le titre, bien au-delà de l'écart entre graines (±1). Le modèle a appris par cœur ses 1 278 imitations et généralise moins bien. Le son tiré est le plus proche autour de 90 000 étapes (8 min sur ce Mac), mais ce gain vient des bruitages et pas des instruments : voir « La recette s3 ».
 - **Les presets de banque ne servent plus** au générateur analogique : avec un quart d'entre eux, on obtient le même résultat.
 - **La taille compte peu.** Un modèle 4 fois plus gros gagne 2 à 3 points d'instrument et rien en son. Entraîné 45 000 étapes, il arrive à 0,596, comme le modèle actuel à 90 000 étapes, en 10 min au lieu de 8 : il apprend plus vite par étape, mais ne va pas plus loin. Un modèle 2 fois plus profond ne gagne rien. Un modèle 4 fois plus petit perd beaucoup : la taille actuelle est juste ce qu'il faut.
 - **La perte d'entraînement trompe ici.** Sur les enregistrements appris, elle est 4 fois plus basse que sur les autres : le modèle apprend par cœur. Mais les modèles plus petits ou moins entraînés ont une meilleure perte et des sons pires, parce qu'ils visent une moyenne entre les presets possibles. Entre 15 000 et 90 000 étapes, la perte tenue à l'écart double (0,42 → 0,90) alors que le son tiré s'améliore. Les verdicts reposent donc sur le son tiré et l'instrument, jamais sur la perte.
@@ -142,7 +142,7 @@ Manche p6 : 111 sons notés par Malo, 37 descriptions, 3 versions (v4, s1, s2). 
 - Le générateur s'entraîne en 1,4 min avec la recette s2 et en 8 min à sa meilleure durée. Plus gros ou plus profond, il ne fait pas mieux, et l'entraîner plus de 90 000 étapes lui nuit.
 - Le prior s'entraîne en 10 s. Plus grand ou plus long, il ne fait pas mieux.
 - Une machine plus puissante ne ferait qu'aller plus vite. Le M4 Pro suffit.
-- Un gain est gratuit : entraîner le générateur 90 000 étapes au lieu de 15 000 (+0,056 de son tiré, instrument inchangé). C'est la recette s3. Arrêter le prior plus tôt n'en est pas un (essayé dans s3e).
+- Entraîner le générateur 90 000 étapes au lieu de 15 000 rapproche le son tiré (+0,056), mais ce gain vient des bruitages : sur les instruments, s3 recule un peu au juge et ne fait pas mieux à l'oreille. Arrêter le prior plus tôt n'aide pas non plus (essayé dans s3e).
 - À revoir quand les données auront été multipliées par 4 ou plus : un modèle plus gros peut alors redevenir utile.
 
 ### Les données sont la vraie limite, de deux sortes
@@ -161,7 +161,7 @@ Le juge écarte bien ce qui est clairement moins bon (74 % d'accord avec l'oreil
 
 ### Dans quel ordre, du moins cher au plus cher
 
-1. **Recette s3** : générateur à 90 000 étapes. Environ 10 min de calcul, aucune nouvelle donnée. Faite le 1er décembre (voir plus bas) ; il reste une manche d'écoute.
+1. **Recette s3** : générateur à 90 000 étapes. Environ 10 min de calcul, aucune nouvelle donnée. Faite et écoutée le 1er et le 2 décembre : elle aide les bruitages, pas les instruments (voir plus bas).
 2. **Plus d'imitations d'instruments** prises dans FSD50K : 1 000 imitations, c'est environ 2 h de calcul, et une nuit en donne 4 000 à 5 000. Ensuite, relancer `learning_curves.py generator` pour voir si la courbe monte encore.
 3. **Nouvelles paires texte-son** (Freesound, NSynth). Il faut un téléchargement, donc l'accord de Malo.
 4. **Bruitages enregistrés** dans le moteur.
@@ -191,7 +191,32 @@ Le juge (MS-CLAP), sur les 383 descriptions :
 - **s3 bat la v4** : +0,022 sur tous les textes (+0,011 à +0,033).
 - **s3e ne fait pas mieux que s3** sur l'ensemble (−0,001), et fait moins bien sur les descriptions de Malo (−0,050, de −0,099 à −0,007). Il choisit aussi moins bien l'instrument. Il est écarté.
 
-s3 choisit l'instrument aussi bien que s2r, et les sons qu'il tire ressemblent davantage à ce qu'on demande. Le gain au juge est 3 fois celui de s2r sur s2, mais il reste petit : rien ne dit encore qu'il s'entend.
+D'où vient le gain ? En séparant les 165 classes FSD du banc, s3 contre s2r :
+
+| Classes FSD | Nombre | Juge, texte | Juge, proche des vrais enregistrements |
+|---|---|---|---|
+| Instruments à hauteur (piano, cordes, cuivres, cloches…) | 25 | −0,004 (−0,035 à +0,030) | **−0,041 (−0,077 à −0,007)** |
+| Batterie et percussions | 11 | +0,021 (−0,028 à +0,074) | +0,027 (−0,046 à +0,104) |
+| Autres sons (bruitages, animaux, machines…) | 129 | **+0,024 (+0,007 à +0,039)** | **+0,030 (+0,010 à +0,050)** |
+
+**Le gain de s3 vient des bruitages. Sur les instruments, il recule** : ses sons ressemblent moins aux vrais enregistrements de l'instrument. C'est l'inverse de ce que cherche cette branche.
+
+### Écoute p7 : s2r contre s3
+
+Manche à l'aveugle notée par Malo le 2 décembre : les 29 descriptions de p6 où s2r et s3 ne donnent pas le même preset, 58 sons. Les 4 descriptions ajoutées par l'assistant sont comptées à part.
+
+| Descriptions | Nombre | s2r | s3 | s3 − s2r (intervalle de confiance) | s3 gagne / perd / égalité |
+|---|---|---|---|---|---|
+| De Malo | 15 | 3,13 | 3,33 | +0,20 (−0,53 à +1,00) | 6 / 6 / 3 |
+| Classes d'instruments FSD | 10 | 4,20 | 3,70 | −0,50 (−1,10 à +0,10) | 2 / 5 / 3 |
+| Les deux | 25 | 3,56 | 3,48 | −0,08 (−0,64 à +0,48) | 8 / 11 / 6 |
+| Ajoutées par l'assistant | 4 | 1,75 | 2,0 (2 notes) | | |
+
+- **L'oreille ne départage pas s2r et s3.** Aucun écart n'est significatif. La manche voit 0,73 point ou plus, et les écarts mesurés sont plus petits.
+- Les tendances suivent le juge. Sur les descriptions de Malo, s3 fait un peu mieux : les pads sont moins « acid et granuleux » (Soft Pad Atmospheric 2 → 5, Soft Pad 1 → 3), et la porte qui claque passe de 1 à 4. Sur les instruments, s3 fait un peu moins bien : Piano 5 → 3, « Piano in a big room » 4 → 2 (« on dirait un clavecin »), cloche d'église 5 → 3. Les deux fois où s3 a pris le DX7 (cuivres 3 → 2, cordes pincées 3 → 1), la note baisse, comme dans p6.
+- Le juge préfère le même son que Malo 65 % du temps (20 paires) : 86 % sur les instruments FSD, 50 % sur ses descriptions.
+
+**Verdict : s3 ne remplace pas s2r.** Entraîner plus longtemps rapproche les bruitages, qui sont la limite du moteur, et éloigne un peu les instruments, qui sont le but des échantillons. Le « son tiré » des courbes d'apprentissage mélange les deux : il faudra le mesurer à part pour les instruments avant de changer encore la durée d'entraînement.
 
 ## Le modèle est-il prêt ?
 
@@ -210,4 +235,4 @@ s3 choisit l'instrument aussi bien que s2r, et les sons qu'il tire ressemblent d
 - Le serveur n'a pas encore le pack d'écoute dans son image Docker.
 - La page de téléchargement n'est pas faite (Web #20).
 
-s3 est meilleur que s2r au juge, sans recul nulle part. C'est le meilleur candidat pour la préversion, mais il n'a pas encore été écouté à l'aveugle. Une manche s2r contre s3 sur les descriptions de Malo dirait si l'écart s'entend.
+s3 a été essayé et ne fait pas mieux à l'oreille (manche p7). Il est meilleur sur les bruitages, moins bon sur les instruments. **s2r reste le candidat pour la préversion.**
