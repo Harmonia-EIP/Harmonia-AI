@@ -1,7 +1,8 @@
+import gc
 import hashlib
 import sys
+from collections import OrderedDict
 from dataclasses import dataclass
-from functools import lru_cache
 from pathlib import Path
 from typing import Optional, Tuple
 import os
@@ -417,9 +418,45 @@ def _build_runtime(model_key: str = DEFAULT_MODEL_KEY) -> InferenceRuntime:
     )
 
 
-@lru_cache(maxsize=8)
-def _get_runtime_cached(model_key: str, _mtime: float) -> InferenceRuntime:
-    return _build_runtime(model_key)
+class _RuntimeCache:
+    """Built runtimes, by (model, file date). The small models (.pth, ONNX) all stay loaded. Of the v3-family
+    models, which each hold about 0.5 GB besides the listener they share, only the last `limit` used stay
+    (HARMONIA_LOADED_MODELS, 1 by default): every model stays listed and served, and switching to another one
+    costs its loading once, not the memory of all of them at the same time."""
+
+    def __init__(self, build, limit: int):
+        self._build = build
+        self._limit = limit
+        self._entries: "OrderedDict[Tuple[str, float], InferenceRuntime]" = OrderedDict()
+        self._lock = threading.Lock()
+
+    def __call__(self, model_key: str, mtime: float) -> InferenceRuntime:
+        key = (model_key, mtime)
+        with self._lock:
+            if key in self._entries:
+                self._entries.move_to_end(key)
+                return self._entries[key]
+            if model_key in GENERATIVE_KEYS and self._limit > 0:
+                loaded = [k for k in self._entries if k[0] in GENERATIVE_KEYS]
+                for old in loaded[: max(0, len(loaded) - self._limit + 1)]:  # oldest first, before loading
+                    del self._entries[old]
+                if loaded:
+                    gc.collect()
+        runtime = self._build(model_key)
+        with self._lock:
+            self._entries[key] = runtime
+        return runtime
+
+    def loaded(self) -> list:
+        with self._lock:
+            return [k[0] for k in self._entries]
+
+    def cache_clear(self) -> None:
+        with self._lock:
+            self._entries.clear()
+
+
+_get_runtime_cached = _RuntimeCache(lambda key: _build_runtime(key), _env_int("HARMONIA_LOADED_MODELS", 1))
 
 
 def _get_runtime(model_key: str = DEFAULT_MODEL_KEY) -> InferenceRuntime:

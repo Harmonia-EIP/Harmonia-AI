@@ -220,3 +220,23 @@ def test_model_with_samples_needs_the_listen_pack(tmp_path, monkeypatch):
     monkeypatch.setattr(player, "default_bank", lambda: None)
     runtime = server_module._build_v3_runtime(server_module.V3_MODEL_KEY)
     assert not runtime.ready and "fetch_pack.py --pack listen" in runtime.error
+
+
+def test_only_the_last_generative_model_stays_loaded():
+    built = []
+    cache = server_module._RuntimeCache(lambda key: built.append(key) or object(), limit=1)
+    v3 = cache(server_module.V3_MODEL_KEY, 1.0)
+    cache("charter_v1", 1.0)
+    assert cache(server_module.V3_MODEL_KEY, 1.0) is v3  # kept while it is the one in use
+    cache(server_module.V4_MODEL_KEY, 1.0)
+    assert sorted(cache.loaded()) == sorted(["charter_v1", server_module.V4_MODEL_KEY])  # small models stay
+    cache(server_module.V3_MODEL_KEY, 1.0)
+    assert built.count(server_module.V3_MODEL_KEY) == 2  # loaded again after the switch
+    assert cache.loaded().count(server_module.V3_MODEL_KEY) == 1
+
+
+def test_no_limit_keeps_every_model():
+    cache = server_module._RuntimeCache(lambda key: object(), limit=0)
+    for key in (server_module.V3_MODEL_KEY, server_module.V4_MODEL_KEY, server_module.V3_MODEL_KEY):
+        cache(key, 1.0)
+    assert sorted(cache.loaded()) == sorted([server_module.V3_MODEL_KEY, server_module.V4_MODEL_KEY])
