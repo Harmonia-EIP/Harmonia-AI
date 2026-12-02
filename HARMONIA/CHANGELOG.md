@@ -4,7 +4,17 @@ All notable changes to the **Harmonia** project will be documented in this file.
 
 ## [Unreleased] - Recorded instruments in the generated presets (branch `feature/sample-engine`, #43)
 The analog engine's sample source (charter 3.1, #42) plays real recordings (Salamander, VSCO 2, VCSL); these
-generators write presets that use it. Still a preset, never audio. Not released: blind listening first.
+generators write presets that use it. Still a preset, never audio.
+
+### Served
+- **Harmonia V4** (`harmonia_v4`, release `ai-v4.1.0`, 613 MB): s2r, the model that won the blind rounds p6
+  (+0.87 over v4.0 by ear) and p7 (s3 did not beat it). Presets of the analog engine with recorded instruments
+  or of the DX7 mode; it needs the listen sample pack to hear its draws.
+- **Samples** (release `samples-1.0.0`): the full pack for the plugin (3 archives, 2.9 GB: Salamander Grand
+  Piano CC BY 3.0, VSCO 2 CE CC0, VCSL CC0, credits in `CREDITS.md`) and the listen pack for the server (0.14 GB).
+- **Every model on the server**: the Docker image fetches harmonia_v2, v3 and v4 and the listen pack; only one
+  v3-family model stays in memory at a time (`HARMONIA_LOADED_MODELS`, 1 by default, about 0.5 GB each besides
+  the shared listener), switching costs one loading (about 3 s).
 
 ### Added
 - **Instrument by its timbre** (#46): 16 coordinates per instrument from CLAP's hearing of it played alone
