@@ -125,3 +125,12 @@ def test_charter_instrument_list_is_up_to_date():
     charter = json.loads(Path(CI.CHARTER).read_text(encoding="utf-8"))
     catalogue = json.loads(Path(CI.INSTRUMENTS).read_text(encoding="utf-8"))
     assert CI.updated(json.loads(json.dumps(charter)), catalogue) == charter, "run scripts/samples/charter_instruments.py"
+
+
+def test_check_decodes_a_recording_and_tells_a_broken_pack(bank):
+    bank.check()
+    broken = SampleBank(bank.folder)
+    for f in (bank.folder / "lib").iterdir():
+        f.unlink()
+    with pytest.raises(Exception):
+        broken.check()
