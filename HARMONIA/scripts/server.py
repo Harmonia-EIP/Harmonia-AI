@@ -269,13 +269,22 @@ def _build_v3_runtime(model_key: str = V3_MODEL_KEY) -> InferenceRuntime:
     if manifest.get("samples"):
         from src.samples.player import default_bank
 
-        if default_bank() is None:  # it would hear its recorded instruments as silence and choose blindly
+        bank, problem = default_bank(), None
+        if bank is None:  # it would hear its recorded instruments as silence and choose blindly
+            problem = ("install the listen sample pack (python scripts/samples/fetch_pack.py --pack listen, or set "
+                       "HARMONIA_SAMPLES_DIR)")
+        else:
+            try:
+                bank.check()
+            except Exception as exc:  # no decoder, missing or damaged file: say so now, not at the first piano
+                problem = f"the sample pack cannot be read ({exc})"
+        if problem:
+            app.logger.error("%s not ready: %s", model_key, problem)
             return InferenceRuntime(
                 model=None,
                 tokenizer=None,
                 ready=False,
-                error=f"{model_key} plays recorded instruments: install the listen sample pack "
-                      "(python scripts/samples/fetch_pack.py --pack listen, or set HARMONIA_SAMPLES_DIR).",
+                error=f"{model_key} plays recorded instruments: {problem}.",
                 model_version=model_version,
                 model_hash=model_hash,
                 model_path=str(model_dir),

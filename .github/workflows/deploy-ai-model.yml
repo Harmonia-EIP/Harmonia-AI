@@ -24,13 +24,25 @@ jobs:
             git fetch origin main
             git checkout -B main origin/main
             cd /home/ubuntu/harmonia
+            resources() { echo "== $1"; free -m; df -h /; docker stats --no-stream --format '{{.Name}} {{.MemUsage}}' harmonia_ai || true; }
+            resources "before the deploy"
+            # The database lives on the same disk: never fill it with a new image (about 4 GB).
+            if [ "$(df --output=avail -BG / | tail -1 | tr -dc 0-9)" -lt 8 ]; then
+              echo "less than 8 GB free on the VPS, not building"
+              exit 1
+            fi
             docker compose build ai
             docker compose up -d ai
             # Fail the deploy if the model can't be served (/health reports model_ready).
             for i in $(seq 1 30); do
               if docker compose exec -T ai python -c "import json, sys, urllib.request; d = json.load(urllib.request.urlopen('http://127.0.0.1:5000/health', timeout=60)); sys.exit(0 if d.get('model_ready') else 1)"; then
                 echo "AI service is healthy"
-                exit 0
+                # /health only looks at the default model: ask the others for a real preset too.
+                if docker compose exec -T ai python scripts/smoke_models.py --models harmonia_v2 harmonia_v3 harmonia_v4 --timeout 60; then
+                  resources "after the deploy, harmonia_v4 loaded"
+                  exit 0
+                fi
+                break
               fi
               sleep 5
             done

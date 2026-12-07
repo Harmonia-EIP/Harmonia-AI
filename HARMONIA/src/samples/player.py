@@ -27,7 +27,8 @@ from src import charter_v3
 
 BASE_DIR = Path(__file__).resolve().parents[2]
 DEFAULT_DIR = BASE_DIR / "models" / "samples"
-CACHE_BYTES = 768 * 1024 * 1024  # decoded audio kept in memory
+# Decoded audio kept in memory: 25 instrument prompts use about 42 MB of it, and the server runs on a small VPS.
+CACHE_BYTES = 128 * 1024 * 1024
 
 
 class SampleBank:
@@ -67,6 +68,13 @@ class SampleBank:
             layer = [min(inside, key=lambda r: min(abs(r["lovel"] - velocity), abs(r["hivel"] - velocity)))]
         layer.sort(key=lambda r: (r["round_robin"], r["file"]))
         return layer[take % len(layer)]
+
+    def check(self) -> None:
+        """Decodes one recording: raises when the pack cannot be played here (no decoder, missing files)."""
+        regions = next((r for r in self._attack if r), None)
+        if regions is None:
+            raise ValueError(f"{self.folder}: the pack holds no instrument of the charter")
+        self.audio(regions[0])
 
     def audio(self, region: dict) -> Tuple[np.ndarray, int]:
         """(channels, frames) float32 audio of a region and its sample rate (decoded once, then cached)."""
