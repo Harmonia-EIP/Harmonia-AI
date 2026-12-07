@@ -15,6 +15,11 @@ generators write presets that use it. Still a preset, never audio.
 - **Every model on the server**: the Docker image fetches harmonia_v2, v3 and v4 and the listen pack; only one
   v3-family model stays in memory at a time (`HARMONIA_LOADED_MODELS`, 1 by default, about 0.5 GB each besides
   the shared listener), switching costs one loading (about 3 s).
+- **Fixed: Harmonia V4 answered 500 on the VPS** whenever a draw played a recorded instrument: `soundfile`, which
+  decodes the sample pack, was missing from `requirement.txt`. It is there now; a model whose pack cannot be read
+  says it is not ready instead of failing at the first piano; the deploy asks harmonia_v2, v3 and v4 for a real
+  preset (`scripts/smoke_models.py`), since `/health` only looks at the default model; a test compares what the
+  server imports with `requirement.txt`.
 
 ### Added
 - **Instrument by its timbre** (#46): 16 coordinates per instrument from CLAP's hearing of it played alone

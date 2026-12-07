@@ -68,6 +68,13 @@ class SampleBank:
         layer.sort(key=lambda r: (r["round_robin"], r["file"]))
         return layer[take % len(layer)]
 
+    def check(self) -> None:
+        """Decodes one recording: raises when the pack cannot be played here (no decoder, missing files)."""
+        regions = next((r for r in self._attack if r), None)
+        if regions is None:
+            raise ValueError(f"{self.folder}: the pack holds no instrument of the charter")
+        self.audio(regions[0])
+
     def audio(self, region: dict) -> Tuple[np.ndarray, int]:
         """(channels, frames) float32 audio of a region and its sample rate (decoded once, then cached)."""
         import soundfile as sf

@@ -240,3 +240,20 @@ def test_no_limit_keeps_every_model():
     for key in (server_module.V3_MODEL_KEY, server_module.V4_MODEL_KEY, server_module.V3_MODEL_KEY):
         cache(key, 1.0)
     assert sorted(cache.loaded()) == sorted([server_module.V3_MODEL_KEY, server_module.V4_MODEL_KEY])
+
+
+def test_model_with_samples_is_not_ready_when_the_pack_cannot_be_read(tmp_path, monkeypatch):
+    import json
+
+    from src.samples import player
+
+    class Unreadable:
+        def check(self):
+            raise ModuleNotFoundError("No module named 'soundfile'")
+
+    (tmp_path / "manifest.json").write_text(json.dumps({"model_version": "harmonia_v4.1", "files": {},
+                                                      "samples": {"pack": "listen", "release": "samples-1.0.0"}}))
+    monkeypatch.setattr(server_module, "V4_MODEL_DIR", tmp_path)
+    monkeypatch.setattr(player, "default_bank", lambda: Unreadable())
+    runtime = server_module._build_v3_runtime(server_module.V4_MODEL_KEY)
+    assert not runtime.ready and "soundfile" in runtime.error
