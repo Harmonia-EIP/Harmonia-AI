@@ -19,7 +19,8 @@ generators write presets that use it. Still a preset, never audio.
   decodes the sample pack, was missing from `requirement.txt`. It is there now; a model whose pack cannot be read
   says it is not ready instead of failing at the first piano; the deploy asks harmonia_v2, v3 and v4 for a real
   preset (`scripts/smoke_models.py`), since `/health` only looks at the default model; a test compares what the
-  server imports with `requirement.txt`.
+  server imports with `requirement.txt`. Decoded recordings keep at most 128 MB in memory (768 MB before), and the
+  deploy prints the memory and disk left on the VPS.
 
 ### Added
 - **Instrument by its timbre** (#46): 16 coordinates per instrument from CLAP's hearing of it played alone

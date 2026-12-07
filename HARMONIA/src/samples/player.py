@@ -27,7 +27,8 @@ from src import charter_v3
 
 BASE_DIR = Path(__file__).resolve().parents[2]
 DEFAULT_DIR = BASE_DIR / "models" / "samples"
-CACHE_BYTES = 768 * 1024 * 1024  # decoded audio kept in memory
+# Decoded audio kept in memory: 25 instrument prompts use about 42 MB of it, and the server runs on a small VPS.
+CACHE_BYTES = 128 * 1024 * 1024
 
 
 class SampleBank:
