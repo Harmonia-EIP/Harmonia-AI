@@ -14,7 +14,7 @@ import json
 import os
 import platform
 import resource
-import subprocess
+import subprocess  # nosec B404 - fixed commands only
 import sys
 import time
 from pathlib import Path
@@ -92,12 +92,13 @@ def main() -> int:
     env = {**os.environ, **{var: str(args.threads) for var in THREAD_VARS}}
     chip = platform.processor() or platform.machine()
     if sys.platform == "darwin":
-        chip = subprocess.run(["sysctl", "-n", "machdep.cpu.brand_string"], capture_output=True, text=True).stdout.strip()
+        command = ["/usr/sbin/sysctl", "-n", "machdep.cpu.brand_string"]
+        chip = subprocess.run(command, capture_output=True, text=True).stdout.strip()  # nosec B603 - fixed command
     report = {"machine": chip, "threads": args.threads, "date": time.strftime("%Y-%m-%d"), "models": {}}
     for model in MODELS:
         command = [sys.executable, __file__, "--only", model, "--v2-dir", str(args.v2_dir), "--threads",
                    str(args.threads), "--repeat", str(args.repeat)]
-        done = subprocess.run(command, env=env, capture_output=True, text=True)
+        done = subprocess.run(command, env=env, capture_output=True, text=True)  # nosec B603 - this script itself
         if done.returncode:
             raise SystemExit(f"{model} failed:\n{done.stderr[-2000:]}")
         report["models"][model] = json.loads(done.stdout.strip().splitlines()[-1])

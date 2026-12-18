@@ -13,7 +13,7 @@ from __future__ import annotations
 import argparse
 import datetime
 import json
-import subprocess
+import subprocess  # nosec B404 - fixed command only
 import sys
 import tempfile
 from pathlib import Path
@@ -136,8 +136,9 @@ def clips(folder: Path) -> list:
             with tempfile.TemporaryDirectory() as tmp:
                 wav = Path(tmp) / "clip.wav"
                 sf.write(wav, audio, rate)
-                subprocess.run(["afconvert", "-f", "m4af", "-d", "aac", "-b", "96000", str(wav),
-                                str(folder / f"{slug}-{name}.m4a")], check=True)
+                command = ["/usr/bin/afconvert", "-f", "m4af", "-d", "aac", "-b", "96000", str(wav),
+                           str(folder / f"{slug}-{name}.m4a")]
+                subprocess.run(command, check=True)  # nosec B603 - macOS's own encoder, our own files
             item["files"][name] = f"{slug}-{name}.m4a"
             item["scores"][name] = round(row["text_score"], 3)
         out.append(item)
