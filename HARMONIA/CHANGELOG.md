@@ -11,6 +11,7 @@ The figures of https://harmonia-eip.com/metrics, measured on every released mode
 - `time_releases.py`: load time, seconds per prompt and peak memory, one process per model on 2 cores.
 - `export_metrics.py`: writes the page's `metrics.json` and its clips. Real recordings score 0.696, not 0.714 as
   reported before: 10 classes have a single eval recording, which the judge's script counted as a perfect 1.0.
+- The CI no longer sends a report to the old dashboard, which answered 500 and failed the job on `dev` and `main`.
 
 ## [Unreleased] - Recorded instruments in the generated presets (branch `feature/sample-engine`, #43)
 The analog engine's sample source (charter 3.1, #42) plays real recordings (Salamander, VSCO 2, VCSL); these
