@@ -2,18 +2,18 @@
 
 AI-powered VST parameter generator for JUCE/C++ plugins.
 
-Harmonia maps text prompts (for example, `"Soft Piano"` or `"Aggressive Bass"`) to normalized plugin parameters (`0.0` to `1.0`).
+Harmonia turns a text prompt (for example, `"Soft Piano"` or `"Aggressive Bass"`) into the parameters of a synthesizer preset. v1 and v2 answer with 20 normalized parameters (`0.0` to `1.0`), v3 and v4 with the parameters of the current plugin.
 
 ## Features
 
 - **v2 model (`harmonia_v2`)**: multilingual prompts (French/English), presets selected by *listening* to the synth with CLAP, ONNX-only inference. See [V2.md](V2.md).
 - **v3 (`harmonia_v3`, prerelease `ai-v3.3.0`)**: real human-made presets (DX7, Surge XT, OB-Xf) and imitations of real recordings, 46-parameter analog engine plus a DX7 mode, presets generated and refined from text. Served next to the v1 models; needs the plugin with the v3 engine. See [V3.md](V3.md).
 - **v4 (`harmonia_v4`)**: the v3 run time and plugin, with weights trained on the uploaders' own descriptions of real recordings (French and English) and 879 imitations of real recordings; better than v3.3 for an independent judge at the same speed. See [V4.md](V4.md).
-- Text-to-parameter inference with a lightweight BERT encoder (`prajjwal1/bert-tiny`)
+- **v1**: text-to-parameter inference with a lightweight BERT encoder (`prajjwal1/bert-tiny`). Its weights are in the repository.
 - Flask API for realtime plugin integration
 - API health endpoint (`GET /health`) + payload validation on `POST /generate`
 - Latest evaluation endpoint (`GET /metrics/latest`)
-- Dataset preparation from raw `.fxp` text dumps
+- Synthetic dataset generator, and dataset preparation from raw text dumps
 - Native training support for large `.npy` datasets (numpy object arrays)
 - Manual training + benchmark history + validation metrics reports
 - Optional auto-training watchdog pipeline
@@ -22,60 +22,46 @@ Harmonia maps text prompts (for example, `"Soft Piano"` or `"Aggressive Bass"`) 
 
 ```text
 HARMONIA/
-├── benchmarks/
-├── data/
-│   ├── raw/
-│   └── processed/
-├── saved_models/
-├── scripts/
-└── src/
+├── benchmarks/          Prompts and evaluation reports
+├── charter/             Description of the plugin parameters
+├── data/                Raw and processed datasets
+├── metrics_dashboard/   Old online dashboard
+├── models/              v2, v3 and v4 models, once downloaded
+├── native/              DX7 renderer (C++)
+├── samples/             Catalog of the recorded instruments
+├── saved_models/        v1 models
+├── scripts/             Server, training, generation, downloads
+├── src/                 Models, synth engine, preset readers
+└── tests/               Pytest tests
 ```
 
 ## Installation
 
-From repository root:
-
-```bash
-cd HARMONIA
-python3 -m pip install -r requirement.txt
-```
-
-## Quickstart (from repository root)
-
-### 0) One-command setup with Makefile (recommended)
+You need Python 3.12, the version that the CI uses. Every command below runs from `HARMONIA/`.
 
 ```bash
 cd HARMONIA
 make setup
+source .venv/bin/activate
 ```
 
-Useful shortcuts:
-
-```bash
-cd HARMONIA
-make check
-make train-cleaned
-make train-fast
-make train-good
-make metrics-local
-make generate-cli
-make pipeline-local
-make serve
-make metrics-api
-```
-
-## Commandes de test (ultra clair)
-
-Depuis `HARMONIA/`:
+`make setup` creates `.venv` and installs `requirements-ci.txt` and `requirements-dev.txt`. The Makefile expects Linux, macOS or WSL. Without `make`, or on Windows:
 
 ```bash
 python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install --upgrade pip
+source .venv/bin/activate          # Windows: .venv\Scripts\activate
 python -m pip install -r requirements-ci.txt -r requirements-dev.txt
 ```
 
-Checks (les 3 commandes CI):
+To run the server only, `requirement.txt` is enough.
+
+## Tests
+
+```bash
+make check
+```
+
+It is the same as the three commands that the CI runs (`.github/workflows/harmonia-ci.yml`, on every pull request and on every push to `dev` and `main`):
 
 ```bash
 python -m pytest -q
@@ -83,60 +69,55 @@ python -m bandit -q -r scripts src
 python -m compileall scripts src tests
 ```
 
-Equivalent Makefile:
+To run a single file: `python -m pytest -q tests/test_server.py`.
+
+## Use the v4 model
+
+A fresh clone serves the v1 models. The others are downloaded from the GitHub releases of this repository, and checked against the sha256 in `models/release.json`:
 
 ```bash
-make check
+python scripts/v2/fetch_model.py --model harmonia_v4     # 613 MB, in models/harmonia_v4/
+python scripts/samples/fetch_pack.py --pack listen       # 0.14 GB, the recorded instruments it listens to
+HARMONIA_DEFAULT_MODEL=harmonia_v4 python scripts/server.py
 ```
 
-### 1) Prepare dataset
+`harmonia_v2` and `harmonia_v3` install the same way. You can also keep the default model and send `"model_name": "harmonia_v4"` in a request. Sounds of the DX7 mode need one more build, described in [native/dx7/README.md](native/dx7/README.md). The [Dockerfile](Dockerfile) does all of this. Settings and request format: [DOC.md](DOC.md).
 
-Place raw dump file in `data/raw/my_raw_dump.txt`, then run:
+`scripts/generate.py` only uses the v1 models.
+
+## Quickstart (v1)
+
+Generating and serving work right after the installation: steps 1 and 2 are only needed to train a new model.
+
+### 1) Prepare a dataset
+
+The repository does not contain the original training data. To build a synthetic dataset:
 
 ```bash
-python3 scripts/prepare_dataset.py
+make synthesize-dataset          # data/processed/synthetic_dataset.charter.npy
 ```
 
-Output: `data/processed/presets.json`
+If you have your own raw dump, place it in `data/raw/my_raw_dump.txt`, then run `python scripts/prepare_dataset.py`. It writes `data/processed/presets.json`.
 
-You can also train directly from a prebuilt `.npy` dataset (list of dicts) placed in
-`data/processed/presets.npy`.
-
-### 2) Train model
+### 2) Train a model
 
 ```bash
-python3 HARMONIA/scripts/train.py
+make train-fast                  # smoke test: 1 epoch
+make train-good                  # better quality baseline: 20 epochs
 ```
 
-If your dataset is elsewhere:
+Both use the synthetic dataset. With another dataset (`.json`, or `.npy` holding a list of dicts):
 
 ```bash
-HARMONIA_DATASET_PATH=/absolute/path/to/your_presets.npy python3 HARMONIA/scripts/train.py
+HARMONIA_DATASET_PATH=/absolute/path/to/your_presets.npy python scripts/train.py
 ```
 
-With your new file:
-
-```bash
-source .venv/bin/activate
-HARMONIA_DATASET_PATH=data/cleaned_dataset.npy python scripts/train.py
-```
-
-Or with Makefile:
-
-```bash
-make train-cleaned
-```
-
-Quick profiles:
-
-```bash
-make train-fast   # smoke test: 1 epoch
-make train-good   # better quality baseline: 20 epochs
-```
+The script asks for a model name: leave it empty for an automatic one.
 
 Outputs:
-- `saved_models/<model_version>/my_plugin_ai.pth`
-- `saved_models/<model_version>/my_plugin_ai.meta.json`
+- `saved_models/<model_name>.pth`
+- `saved_models/<model_name>.meta.json`
+- the previous model, moved to `saved_models/archive/`
 - `saved_models/latest_model.json`
 - `benchmarks/history.json`
 - `benchmarks/reports/eval_*.json`
@@ -144,7 +125,7 @@ Outputs:
 ### 3) Generate via CLI
 
 ```bash
-python3 scripts/generate.py "Soft Piano" --output HARMONIA/data/processed/test_preset.json
+python scripts/generate.py "Soft Piano" --output preset.json
 ```
 
 ### 4) Run API server
@@ -249,7 +230,6 @@ make generate-cli PROMPT="Huge dark bass with short release" OUTPUT=data/process
 Estimate expected training duration from your benchmark history:
 
 ```bash
-cd HARMONIA
 make estimate-train-time
 ```
 
@@ -261,7 +241,7 @@ make metrics-api
 
 Automatic metrics push is enabled after training when a report exists.
 It uses `metrics_dashboard/.env` or the `METRICS_TOKEN` environment variable.
-CI also refreshes the dashboard on each git push (if GitHub secret `METRICS_PUSH_TOKEN` is set).
+Without a token, nothing is sent. Set `HARMONIA_PUSH_METRICS=0` to turn it off. The CI does not send anything.
 
 ### Dashboard live (harmonia.mcoet.com)
 
@@ -271,7 +251,7 @@ make dashboard-snapshot  # snapshot local only
 make dashboard-serve
 ```
 
-Every scripts (`train.py`, `generate.py`, `prepare_dataset.py`, `server.py`) share their events automaticly on the online dashboard :
+`train.py`, `generate.py`, `prepare_dataset.py` and `server.py` store their events in `metrics_dashboard/events/`. `make push-metrics` sends them to the dashboard, with a token. To record another command:
 
 ```bash
 scripts/harmonia.sh make check
@@ -280,44 +260,13 @@ scripts/harmonia.sh python scripts/train.py
 
 Read `metrics_dashboard/README.md` for details.
 
-Test the HTTP API generation endpoint:
+Test the generation endpoint, with the server running:
 
 ```bash
-cd HARMONIA
-source .venv/bin/activate
-python scripts/server.py
-# in another terminal
 curl -sS -X POST http://127.0.0.1:5000/generate \
   -H "Content-Type: application/json" \
   -d '{"prompt":"Huge dark bass with short release"}' | python -m json.tool
 ```
-
-## Commandes de test (local + CI)
-
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install --upgrade pip
-python -m pip install -r requirements-ci.txt -r requirements-dev.txt
-```
-
-Local tests with pytest, bandit and compileall :
-
-```bash
-source .venv/bin/activate
-python -m pytest -q
-python -m bandit -q -r scripts src
-python -m compileall scripts src tests
-```
-
-
-
-```bash
-source .venv/bin/activate
-python -m pytest -q tests/test_server.py
-```
-
-Those commands are executed (CI) on every push/PR via `.github/workflows/harmonia-ci.yml`.
 
 ## Auto-training (optional)
 
@@ -332,12 +281,11 @@ Drop `.txt` files into `data/raw/drop_zone/`.
 ## Production serving (recommended)
 
 ```bash
-cd HARMONIA
 gunicorn --bind 127.0.0.1:5000 --workers 2 --threads 4 scripts.server:app
 ```
 
 ## Current limitations
 
 - No model registry service yet (metadata is local JSON files only).
-- API currently runs on local Flask dev server (not production hardened).
+- `scripts/server.py` starts the Flask development server: use gunicorn in production.
 
