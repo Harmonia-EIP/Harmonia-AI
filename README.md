@@ -1,6 +1,13 @@
 # Harmonia-AI
 
-Main project documentation now lives in `HARMONIA/`.
+Harmonia turns a text ("Soft Piano", "Dark Reese Bass") into a synthesizer preset. This repository holds the models, their training scripts and the Flask server that the Harmonia plugin uses through [Harmonia-Backend](https://github.com/Harmonia-EIP/Harmonia-Backend).
+
+It generates the settings of a synthesizer, which you can edit afterwards. It does not generate audio.
+
+- Try it: https://harmonia-eip.com
+- Contribute: [CONTRIBUTING.md](CONTRIBUTING.md)
+
+Main project documentation lives in `HARMONIA/`.
 
 Start here:
 - `HARMONIA/README.md` for setup and quickstart
