@@ -15,14 +15,21 @@ Start here:
 - `HARMONIA/V3.md` for v3 (`harmonia_v3`: 46-parameter analog engine plus a DX7 mode, model in prerelease `ai-v3.3.0`; research continues on `research/ai-v3-presets`)
 - `HARMONIA/V4.md` for v4 (`harmonia_v4`: same run time and plugin as v3, weights trained on better-chosen data)
 
-Quick run from repository root:
+## Quick run
+
+With Python 3.12, from the root of the repository:
 
 ```bash
-python3 HARMONIA/scripts/prepare_dataset.py
-python3 HARMONIA/scripts/train.py
-python3 HARMONIA/scripts/generate.py "Soft Piano" --output HARMONIA/data/processed/test_preset.json
-python3 HARMONIA/scripts/server.py
+cd HARMONIA
+python3 -m venv .venv
+source .venv/bin/activate          # Windows: .venv\Scripts\activate
+python -m pip install -r requirement.txt
+
+python scripts/generate.py "Soft Piano" --output preset.json
+python scripts/server.py           # http://127.0.0.1:5000
 ```
+
+No training is needed: the repository contains a small v1 model. The v4 model is a separate download, see [HARMONIA/README.md](HARMONIA/README.md#use-the-v4-model).
 
 ## License
 
